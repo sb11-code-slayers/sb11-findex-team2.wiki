@@ -1,5 +1,44 @@
 # Architecture
 
+## 시스템 구조도
+
+```mermaid
+flowchart TD
+    Client["Browser (Client)"]
+
+    subgraph Spring["Spring Boot Server"]
+        subgraph API["API Layer"]
+            A1["지수·데이터 API\n(M1, M2)"]
+            A2["대시보드 API\n(M6)"]
+            A3["연동 API\n(M4, M5)"]
+        end
+        subgraph Service["Service Layer"]
+            subgraph Core["Core Services"]
+                S1["지수 정보 서비스 (M1)"]
+                S2["지수 데이터 서비스 (M2)"]
+                S3["연동 작업 서비스 (M4)"]
+                S4["자동 설정 서비스 (M5)"]
+                S5["대시보드 서비스 (M6)"]
+            end
+            subgraph Batch["Integration & Scheduling"]
+                B1["자동 연동 스케줄러\n(@Scheduled)"]
+                B2["Open API 클라이언트\n(M3)"]
+            end
+        end
+    end
+
+    DB[("Database\nPostgreSQL / H2")]
+    EXT["금융위원회\nOpen API"]
+
+    Client --> API
+    API --> Service
+    Service --> DB
+    B1 --> B2
+    B2 --> EXT
+```
+
+---
+
 ## 도메인 모듈 구조
 
 패키지 루트: `com.sprint.mission.findex`
@@ -135,6 +174,25 @@ SyncJob 이력 기록 SUCCESS / FAILED (M4)
 ---
 
 ## 배포 환경 (Railway.io)
+
+### 배포 구조도
+
+```mermaid
+flowchart LR
+    GH["GitHub\n(upstream repo)"]
+    RW["Railway.io"]
+
+    subgraph RW["Railway.io"]
+        BE["Spring Boot\n(Backend)"]
+        DB[("PostgreSQL")]
+    end
+
+    EXT["금융위원회\nOpen API"]
+
+    GH -->|"Deploy"| BE
+    BE <-->|"JPA"| DB
+    BE -->|"HTTP"| EXT
+```
 
 ### 필수 환경변수
 

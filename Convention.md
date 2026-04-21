@@ -2,15 +2,32 @@
 
 ## 브랜치 전략
 
-```
-main ← dev ← feature/{domain}/{description}
+```mermaid
+gitGraph
+   commit id: "init"
+   branch upstream/dev
+   checkout upstream/dev
+   branch feat/A
+   checkout feat/A
+   commit id: "A-work-1"
+   commit id: "A-work-2"
+   checkout upstream/dev
+   merge feat/A id: "Squash Merge A"
+   branch feat/B
+   checkout feat/B
+   commit id: "B-work-1"
+   commit id: "B-work-2"
+   checkout upstream/dev
+   merge feat/B id: "Squash Merge B"
+   checkout main
+   merge upstream/dev id: "Release"
 ```
 
 - `main`: 배포 브랜치
-- `dev`: 통합 브랜치 (1차 기능 취합 기준)
-- `feature/{domain}/{description}`: 기능 개발 브랜치
+- `upstream/dev`: 통합 브랜치 (PR 타겟)
+- `feat/{domain}/{description}`: 기능 개발 브랜치 (fork origin에서 작업)
 
-PR 병합 전 **2 approvals** 필요. CodeRabbit 자동 리뷰 사용.
+PR 병합 전 **2 approvals** 필요. CodeRabbit 자동 리뷰 사용. **Squash and Merge** 전략으로 feature 브랜치 커밋을 하나로 압축.
 
 ---
 
