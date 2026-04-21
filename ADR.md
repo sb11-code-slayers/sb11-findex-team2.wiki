@@ -143,8 +143,8 @@ KRX Open API 호출 메서드의 파라미터 구조 결정 필요.
 
 | 용도 | 메서드 |
 | --- | --- |
-| 차트 (특정 지수) | `findByIndexInfoIdAndTradingDateBetween` |
-| 랭킹 (전체 지수) | `findByTradingDateBetween` |
+| 차트 (특정 지수) | `findByIndexInfoIdAndBaseDateBetween` |
+| 랭킹 (전체 지수) | `findByBaseDateBetween` |
 
 ---
 

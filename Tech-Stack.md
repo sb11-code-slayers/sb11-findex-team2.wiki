@@ -58,7 +58,7 @@ record CursorPageResponse<T>(
     String nextCursor,   // 정렬 필드 값 (String으로 통일)
     UUID nextIdAfter,
     int size,
-    long totalElements,
+    Long totalElements,   // cursor != null이면 null 반환 가능
     boolean hasNext
 )
 ```
