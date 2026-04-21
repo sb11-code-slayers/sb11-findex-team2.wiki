@@ -97,6 +97,12 @@ annotationProcessor 'org.mapstruct:mapstruct-processor:...'
 - 비즈니스 예외(`ApiException`): `log.warn()`으로 코드·메시지 기록
 - 예기치 않은 예외(`Exception`): `log.error()`로 스택트레이스 기록
 
+**이동평균 O(n×k) → O(n) 슬라이딩 윈도우 개선 (#83)**
+
+`IndexChartService`의 MA5·MA20 계산이 각 포인트마다 윈도우 전체를 재합산하는 O(n×k) 이중 루프로 구현되어 있었다.
+
+초기 윈도우(windowSize-1개) 합산 후, 이후 포인트에서는 빠지는 값을 빼고 새 값을 더하는 슬라이딩 윈도우 방식으로 전환해 O(n)으로 개선. 초기 구간(k개 미만)은 이동평균을 응답에서 제외 처리.
+
 ---
 
 ### M2 — 김지혜
