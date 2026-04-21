@@ -53,6 +53,22 @@ DDL에서 `sync_job` 테이블의 FK 정의에 `ON DELETE CASCADE` 누락.
 
 ---
 
+### 커서 페이지네이션 DESC 정렬 오류 및 주말 배치 중복 조회 (#70)
+
+**현상**
+- DESC 정렬 2페이지 이후 결과가 비거나 1페이지와 중복됨
+- 주말에 KRX API 빈 응답으로 `SyncJob` 미기록 → 다음 배치 실행 시 `findLastSuccessDate()`가 null 반환 → 오늘 기준 -7일부터 재조회(중복 수집)
+
+**원인**
+- DESC 정렬 시 id tiebreaker 방향이 반대로 적용됨 (`id.gt` → `id.lt` 이어야 함)
+- 배치 실행 결과 데이터 없으면 `SyncJob` 미기록 → 다음 실행의 증분 기준 소실
+
+**해결**
+- `cursorCondition`에서 DESC일 때 idAfter 비교 방향을 `lt`로 수정
+- 빈 응답도 `SyncJob`에 기록하거나 `findLastSuccessDate()`가 null일 때 당일 기준으로 fallback 처리
+
+---
+
 ### Lombok / MapStruct annotationProcessor 순서 (#27)
 
 **현상**
@@ -74,7 +90,12 @@ annotationProcessor 'org.mapstruct:mapstruct-processor:...'
 
 ### M1 — 김호현
 
-<!-- 구현 중 겪은 이슈를 자유롭게 작성해주세요 -->
+**GlobalExceptionHandler 서버 로그 누락 (#81)**
+
+`GlobalExceptionHandler`가 예외를 JSON 응답으로만 내려주고 서버 로그를 남기지 않아 운영 장애 시 원인 추적 불가.
+
+- 비즈니스 예외(`ApiException`): `log.warn()`으로 코드·메시지 기록
+- 예기치 않은 예외(`Exception`): `log.error()`로 스택트레이스 기록
 
 ---
 
@@ -82,9 +103,29 @@ annotationProcessor 'org.mapstruct:mapstruct-processor:...'
 
 **@Builder(disableBuilder=true) 충돌 (#45)**
 
-`IndexDataCustomRepositoryImpl`에서 `@Builder`가 붙은 엔티티를 QueryDSL로 조회할 때 `disableBuilder=true` 설정과 충돌 발생. Projections.constructor를 사용하도록 변경하여 해결.
+`IndexDataCustomRepositoryImpl`에서 `@Builder`가 붙은 엔티티를 QueryDSL로 조회할 때 `disableBuilder=true` 설정과 충돌 발생. `Projections.constructor`를 사용하도록 변경하여 해결.
 
-<!-- 추가 이슈 작성 -->
+**잘못된 cursor 값 입력 시 500 에러 (#78)**
+
+`GET /api/index-data?cursor=invalid` 요청 시 `IllegalArgumentException`이 발생하지만 `GlobalExceptionHandler`가 처리하지 않아 500 반환.
+
+`IllegalArgumentException` 대신 `ApiException(ERROR.COMMON_INVALID_REQUEST)`로 변환하고, `IndexDataQueryCondition` compact constructor에서 유효성 검증 수행.
+
+**CSV Export N+1 쿼리 (#76)**
+
+`streamForExport()` 쿼리에서 `IndexData.indexInfo`가 LAZY 로딩으로 설정되어, `exportCsv()`에서 `indexInfo.indexClassification` 접근 시 데이터 건수만큼 추가 쿼리 발생.
+
+JPQL에 `JOIN FETCH d.indexInfo` 추가하여 단일 쿼리로 해결.
+
+**CSV 이스케이프 및 Excel 수식 인젝션 방어 누락 (#77)**
+
+지수명에 쉼표·따옴표·개행이 포함된 경우 CSV 포맷 깨짐. `=`, `+`, `-`, `@`로 시작하는 값이 Excel에서 수식으로 해석될 수 있음.
+
+문자열 컬럼을 따옴표로 감싸고, 수식 시작 문자 앞에 작은따옴표 prefix 추가.
+
+**IndexDataQueryCondition 검증 로직 DTO 내부 이동 (#96)**
+
+`IndexDataService`에서 날짜 역전, cursor/idAfter 동시 여부, sortField 유효성을 검증하여 검증 누락 가능성 존재. compact constructor로 이동하고 `@AssertTrue`로 조합 검증 분리.
 
 ---
 
@@ -94,7 +135,12 @@ annotationProcessor 'org.mapstruct:mapstruct-processor:...'
 
 KRX Open API의 `endBasDt` 파라미터가 exclusive(해당 날짜 미포함)로 동작함을 확인. `date.plusDays(1)`로 보정 처리.
 
-<!-- 추가 이슈 작성 -->
+**RestTemplate → RestClient 전환 및 휴장일 대응 (#75)**
+
+`RestTemplate`은 Spring 6.1 이후 유지보수 모드. `RestClient`로 전환하면서:
+- `fetchByDate`/`fetchByDateRange`의 페이지네이션 while 루프 중복 제거
+- `RestClientException` catch 시 cause 미전달로 스택트레이스 소실 → cause 포함 재전파로 수정
+- 휴장일(주말·공휴일)에 빈 응답 반환 시 정상 처리
 
 ---
 
@@ -108,13 +154,42 @@ KRX Open API의 `endBasDt` 파라미터가 exclusive(해당 날짜 미포함)로
 
 연동 작업 기록 시 `baseDateTo`를 요청 파라미터가 아닌 실제 수신된 가장 최신 날짜로 저장하도록 수정.
 
-<!-- 추가 이슈 작성 -->
+**Self-invocation으로 인한 트랜잭션 무력화 (#68)**
+
+`SyncJobServiceImpl.syncIndexData()`에서 동일 클래스 내의 `@Transactional saveData()`를 직접 호출 → Spring AOP 프록시 우회 → 트랜잭션 미적용 → 예외 발생해도 롤백되지 않고 부분 저장.
+
+`@Transactional` 메서드는 반드시 프록시를 통해 호출해야 함. 별도 빈으로 분리하거나 `ApplicationContext`를 통해 자기 자신의 프록시를 조회하는 방식으로 해결.
+
+**연동 관리 대시보드 요약 수치 0건 및 날짜 필터링 버그 (#88)**
+
+두 가지 독립 버그:
+1. `SyncJobQueryCondition`에 `@DateTimeFormat` 패턴 미지정 → 프론트가 보내는 `yyyy-MM-dd'T'HH:mm:ss` 형식 파싱 실패 → 날짜 필터 무효
+2. `CursorPageResponse.totalElements`가 null 반환 → 프론트가 기본값 0으로 렌더링
+
+`@DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")` 추가, `totalElements` 집계 쿼리 수정.
+
+**예외 처리 흐름 개선 및 감사 로깅 강화 (#95)**
+
+신규 지수 생성 실패 시 `SyncJob`의 `index_info_id` NOT NULL 제약으로 이력 저장 불가, 실패 원인 추적 어려움.
+
+`DataIntegrityViolationException` 유발 대신 상세 워크플로우 위반 경고 로그로 대체. 부분 실패 허용 트랜잭션 구조 유지하되 에러 메시지 포맷 구체화.
 
 ---
 
 ### M5 — 안준영
 
-<!-- 구현 중 겪은 이슈를 자유롭게 작성해주세요 -->
+**커서 페이지네이션 마지막 페이지 cursor 오반환 및 idAfter null 체크 누락 (#90)**
+
+- `SyncJobCustomRepositoryImpl`에서 `hasNext: false`여도 content가 비어있지 않으면 `nextCursor`가 세팅되어 클라이언트가 마지막 페이지를 인식 못하고 무한 요청 발생
+- `IndexInfoCustomRepositoryImpl`의 `cursorCondition`에서 `idAfter == null` 체크 없어 `indexInfo.id.gt(null)` 호출 시 NPE 또는 잘못된 쿼리 발생 가능
+
+`hasNext`가 true일 때만 nextCursor 세팅. `cursorCondition`에 null guard 추가.
+
+**default-sync-days 하드코딩 (#101)**
+
+배치 증분 조회 기본 기간이 `7`로 하드코딩되어 운영 환경에서 조정 불가.
+
+`@Value("${findex.sync.default-sync-days:7}")`로 `application.yml`에서 주입.
 
 ---
 
