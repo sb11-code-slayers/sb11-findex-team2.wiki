@@ -106,6 +106,29 @@ count 쿼리는 커서 조건 없이 WHERE 필터 조건만 포함. 커서 조�
 
 ---
 
+### H2 vs PostgreSQL 동작 차이 (T-06)
+
+| 항목 | H2 (PostgreSQL mode) | PostgreSQL |
+| --- | --- | --- |
+| LIKE 대소문자 | case-insensitive | case-sensitive |
+| UUID 타입 | VARCHAR로 처리 | native UUID |
+
+현재 코드는 `containsIgnoreCase()` → `ILIKE`로 변환되어 두 환경 모두 대소문자 무시 동작. `contains()`/`containsIgnoreCase()` 선택이 H2에서 검증되지 않는 차이를 만들 수 있으므로 명시적 `ILIKE` 사용.
+
+---
+
+### Railway 배포 환경 타임존 차이
+
+Railway 서버 기본 시간은 **UTC**. `@Scheduled(cron = "0 0 1 * * *")`는 타임존 미지정 시 UTC 기준으로 실행되어 한국 시간 오전 10시에 배치가 돌게 됨.
+
+```java
+@Scheduled(cron = "${sync.cron}", zone = "Asia/Seoul")
+```
+
+`zone = "Asia/Seoul"` 명시적 지정 필요.
+
+---
+
 ## 팀원별 트러블슈팅
 
 ### M1 — 김호현
@@ -177,6 +200,10 @@ JPQL에 `JOIN FETCH d.indexInfo` 추가하여 단일 쿼리로 해결.
 
 `IndexDataService`에서 날짜 역전, cursor/idAfter 동시 여부, sortField 유효성을 검증하여 검증 누락 가능성 존재. compact constructor로 이동하고 `@AssertTrue`로 조합 검증 분리.
 
+**`@Transactional(readOnly=true)` Stream 지연 로딩 오류 (T-05)**
+
+`exportCsv()`에서 `Stream<IndexData>` 처리 중 트랜잭션 종료 시점에 영속성 컨텍스트가 닫혀 `LazyInitializationException` 발생 가능. `@QueryHints`의 `FETCH_SIZE=1000` 설정으로 커서 기반 스트리밍 유지, 트랜잭션 범위 내 처리 보장.
+
 **DESC 정렬 시 id tiebreaker 방향 버그 (PR #45 리뷰)**
 
 `IndexDataCustomRepositoryImpl`에서 DESC 정렬 시에도 id tiebreaker를 `id.asc()`로 지정해 페이지 경계에서 데이터 중복/누락 발생. DESC 정렬이면 `id.desc()`로 수정.
@@ -207,6 +234,10 @@ API 키를 URL 문자열에 직접 이어붙이면(`"?" + apiKey`) 특수문자 
 **KRX API HTTP 200 + 오류코드 응답 미감지 (PR #17 리뷰)**
 
 KRX Open API는 API 키 만료·호출 한도 초과 시에도 HTTP 200을 반환하고 응답 본문 `header.resultCode`에 오류 코드를 담음. HTTP 상태만 확인하면 오류를 정상으로 처리. 응답 파싱 후 `resultCode` 체크 로직 추가.
+
+**`createByOpenAPI` 반환 타입 불일치 (D-05)**
+
+`IndexInfoService.createByUser()`는 `IndexInfoResponse`(DTO)를 반환하는데, `createByOpenAPI()`는 `IndexInfo`(Entity)를 반환. M3 클라이언트가 엔티티를 직접 받아 처리하는 구조로 내부/외부 반환 타입이 혼용됨. `createByOpenAPI` 반환 타입을 `IndexInfoResponse`로 통일하거나, 내부 전용임을 명시해 엔티티 반환 유지.
 
 ---
 
@@ -264,6 +295,10 @@ KRX Open API는 API 키 만료·호출 한도 초과 시에도 HTTP 200을 반�
 **AutoSyncConfig 배치 cursor 반환 버그 (PR #54 리뷰)**
 
 `AutoSyncConfigCustomRepositoryImpl`에서 `nextCursor`에 정렬 필드 값 대신 id를 String으로 반환. `sortField=indexInfo.indexName`이면 지수명을, `sortField=enabled`이면 enabled 값을 cursor로 반환해야 함.
+
+**배치 동시성 제어 없음 (D-04)**
+
+단일 인스턴스 환경에서는 문제 없으나, Railway 스케일아웃 시 여러 인스턴스가 동시에 배치를 실행할 경우 동일 지수 데이터 중복 수집 가능. `saveIndexDataAndRecordSuccess()`의 read-then-write 패턴에 race condition 존재. 현재는 DB `UNIQUE(index_info_id, base_date)` 제약으로 중복 INSERT 방어. 다중 인스턴스 환경이 필요할 경우 ShedLock 등 분산 락 도입 검토.
 
 ---
 

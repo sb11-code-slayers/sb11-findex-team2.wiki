@@ -79,3 +79,26 @@ SyncJob 이력 기록 SUCCESS / FAILED (M4)
 **Swagger 스키마 분리**
 - `{Domain}Api` 인터페이스: `@Operation`, `@ApiResponses` 선언
 - `{Domain}Controller`: 인터페이스 구현, 매핑 애노테이션만 보유
+
+---
+
+## 배포 환경 (Railway.io)
+
+### 필수 환경변수
+
+| 변수 | 설명 |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `prod` |
+| `PUBLIC_DATA_API_KEY` | 공공데이터포털 인증키 |
+| `SPRING_DATASOURCE_URL` | PostgreSQL 연결 URL |
+| `sync.cron` | 배치 cron 표현식 (기본 `0 0 1 * * *`) |
+
+### 배포 체크리스트
+
+| 항목 | 내용 |
+| --- | --- |
+| 프로필 분리 | `application-local.yml`(H2) / `application-prod.yml`(PostgreSQL) 확인 |
+| CORS | `allowedOrigins`에 실제 프론트엔드 Railway URL 등록 |
+| 타임존 | Railway 서버는 UTC — `@Scheduled`에 `zone = "Asia/Seoul"` 명시 필수 |
+| 첫 배포 후 | `POST /api/sync-jobs/index-infos`, `POST /api/sync-jobs/index-data`로 수동 동기화 1회 실행 |
+| H2 → PostgreSQL 차이 | LIKE 대소문자, UUID 타입 사전 검증 |
