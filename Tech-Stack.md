@@ -63,6 +63,14 @@ record CursorPageResponse<T>(
 )
 ```
 
+### `org.springframework.transaction.annotation.Transactional`
+
+`jakarta.transaction.Transactional`과 혼동 주의. Spring AOP 기반 트랜잭션 관리는 `org.springframework.transaction.annotation.Transactional`만 인식한다. JPA 엔티티 클래스 내부에 jakarta 버전이 자동 import되는 경우가 있어 명시적 import 확인 필요.
+
+### UriComponentsBuilder
+
+KRX Open API URL 조립 시 API 키 등 파라미터를 문자열로 직접 이어붙이면 특수문자 포함 시 `IllegalArgumentException` 런타임 오류 발생. `UriComponentsBuilder.fromHttpUrl().queryParam()`으로 파라미터를 개별 추가하면 자동 URL 인코딩 처리.
+
 ### BooleanExpression null 반환 패턴
 
 ```java

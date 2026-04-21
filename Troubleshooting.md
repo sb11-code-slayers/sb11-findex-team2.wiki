@@ -86,6 +86,26 @@ annotationProcessor 'org.mapstruct:mapstruct-processor:...'
 
 ---
 
+### ConstraintViolationException 미처리로 인한 500 에러 (PR #64 리뷰)
+
+**현상**
+`@Validated` + `@Min(1)` 등 `@RequestParam`에 Bean Validation을 적용하면 유효성 실패 시 `ConstraintViolationException`이 발생하는데, `GlobalExceptionHandler`에 처리 핸들러가 없어 500 반환.
+
+**해결**
+파라미터를 개별 `@RequestParam`으로 받는 대신 `QueryCondition` DTO에 묶고 `@Valid @ModelAttribute`로 바인딩. `MethodArgumentNotValidException`은 기존 핸들러가 처리해 400 반환.
+
+---
+
+### countQuery에 커서 조건 포함 시 집계 오류 (PR #33 리뷰)
+
+**현상**
+`totalElements` 산출용 count 쿼리에 커서 조건(`WHERE id > :idAfter`)이 함께 적용되어 첫 페이지 이후부터 count가 실제보다 작게 반환됨.
+
+**해결**
+count 쿼리는 커서 조건 없이 WHERE 필터 조건만 포함. 커서 조건은 데이터 조회 쿼리에만 적용.
+
+---
+
 ## 팀원별 트러블슈팅
 
 ### M1 — 김호현
@@ -102,6 +122,14 @@ annotationProcessor 'org.mapstruct:mapstruct-processor:...'
 `IndexChartService`의 MA5·MA20 계산이 각 포인트마다 윈도우 전체를 재합산하는 O(n×k) 이중 루프로 구현되어 있었다.
 
 초기 윈도우(windowSize-1개) 합산 후, 이후 포인트에서는 빠지는 값을 빼고 새 값을 더하는 슬라이딩 윈도우 방식으로 전환해 O(n)으로 개선. 초기 구간(k개 미만)은 이동평균을 응답에서 제외 처리.
+
+**application.yml 환경 설정 분리 (#82)**
+
+로컬/운영 환경 구분 없이 단일 `application.yml`로 관리되어 민감 정보·환경별 설정이 섞이는 구조. `application-local.yml`(H2·개발용)과 `application-prod.yml`(PostgreSQL·운영용)으로 분리하고 Spring Profile 기반 활성화.
+
+**서비스 배포 주소 CORS 설정 (#84)**
+
+Railway 운영 환경 배포 후 프론트엔드 도메인에서 API 호출 시 CORS 차단. `WebMvcConfigurer.addCorsMappings()`에 운영 프론트엔드 URL 추가.
 
 ---
 
@@ -133,6 +161,14 @@ JPQL에 `JOIN FETCH d.indexInfo` 추가하여 단일 쿼리로 해결.
 
 `IndexDataService`에서 날짜 역전, cursor/idAfter 동시 여부, sortField 유효성을 검증하여 검증 누락 가능성 존재. compact constructor로 이동하고 `@AssertTrue`로 조합 검증 분리.
 
+**DESC 정렬 시 id tiebreaker 방향 버그 (PR #45 리뷰)**
+
+`IndexDataCustomRepositoryImpl`에서 DESC 정렬 시에도 id tiebreaker를 `id.asc()`로 지정해 페이지 경계에서 데이터 중복/누락 발생. DESC 정렬이면 `id.desc()`로 수정.
+
+**`jakarta.transaction` vs `org.springframework.transaction` (PR #23 리뷰)**
+
+`@Transactional` import를 `jakarta.transaction.Transactional`로 사용하면 Spring AOP 프록시 기반 트랜잭션 관리가 적용되지 않을 수 있음. 항상 `org.springframework.transaction.annotation.Transactional` 사용.
+
 ---
 
 ### M3 — 김관희
@@ -147,6 +183,14 @@ KRX Open API의 `endBasDt` 파라미터가 exclusive(해당 날짜 미포함)로
 - `fetchByDate`/`fetchByDateRange`의 페이지네이션 while 루프 중복 제거
 - `RestClientException` catch 시 cause 미전달로 스택트레이스 소실 → cause 포함 재전파로 수정
 - 휴장일(주말·공휴일)에 빈 응답 반환 시 정상 처리
+
+**KRX API URL 직접 조립 시 특수문자 인코딩 문제 (PR #17 리뷰)**
+
+API 키를 URL 문자열에 직접 이어붙이면(`"?" + apiKey`) 특수문자 포함 시 `IllegalArgumentException` 발생. `UriComponentsBuilder`로 파라미터를 개별 추가해 자동 인코딩 처리.
+
+**KRX API HTTP 200 + 오류코드 응답 미감지 (PR #17 리뷰)**
+
+KRX Open API는 API 키 만료·호출 한도 초과 시에도 HTTP 200을 반환하고 응답 본문 `header.resultCode`에 오류 코드를 담음. HTTP 상태만 확인하면 오류를 정상으로 처리. 응답 파싱 후 `resultCode` 체크 로직 추가.
 
 ---
 
@@ -180,6 +224,10 @@ KRX Open API의 `endBasDt` 파라미터가 exclusive(해당 날짜 미포함)로
 
 `DataIntegrityViolationException` 유발 대신 상세 워크플로우 위반 경고 로그로 대체. 부분 실패 허용 트랜잭션 구조 유지하되 에러 메시지 포맷 구체화.
 
+**@Schema example과 @DateTimeFormat 패턴 불일치 (PR #55 리뷰)**
+
+`SyncJobQueryCondition`의 날짜 필드에 `@DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")`를 지정했으나 `@Schema(example = "2024-04-01")`로 날짜만 표기. Swagger UI에서 잘못된 형식으로 입력 유도 → example을 `"2024-04-01T00:00:00"` 형식으로 통일.
+
 ---
 
 ### M5 — 안준영
@@ -197,6 +245,10 @@ KRX Open API의 `endBasDt` 파라미터가 exclusive(해당 날짜 미포함)로
 
 `@Value("${findex.sync.default-sync-days:7}")`로 `application.yml`에서 주입.
 
+**AutoSyncConfig 배치 cursor 반환 버그 (PR #54 리뷰)**
+
+`AutoSyncConfigCustomRepositoryImpl`에서 `nextCursor`에 정렬 필드 값 대신 id를 String으로 반환. `sortField=indexInfo.indexName`이면 지수명을, `sortField=enabled`이면 enabled 값을 cursor로 반환해야 함.
+
 ---
 
 ### M6 — 김시현
@@ -205,4 +257,18 @@ KRX Open API의 `endBasDt` 파라미터가 exclusive(해당 날짜 미포함)로
 
 MA5/MA20 계산 시 기준 데이터가 부족한 초기 시점에 대해 해당 시점의 이동평균을 생성하지 않는 방식으로 처리. null 대신 해당 항목 미포함으로 응답.
 
-<!-- 추가 이슈 작성 -->
+**IllegalArgumentException → ApiException 미변환 (PR #58 리뷰)**
+
+차트 API에서 유효하지 않은 파라미터 입력 시 `IllegalArgumentException`을 던지면 `GlobalExceptionHandler`가 처리하지 않아 500 반환. `ApiException(ERROR.COMMON_INVALID_REQUEST)`로 변환.
+
+**즐겨찾기 성과 조회 정렬 기준 오류 (PR #36 리뷰)**
+
+`IndexInfo`별 IndexData를 최신 날짜 내림차순으로 정렬한 후 `sorted.get(sorted.size() - 1)`으로 값을 꺼내 가장 오래된 데이터를 기준값으로 사용하는 버그. `sorted.get(0)`으로 수정.
+
+**즐겨찾기 성과 조회 N+1 및 전체 이력 로드 (#72)**
+
+`findAll()` 1회 + 즐겨찾기 지수 수(N)만큼 `IndexData` 전체 이력 조회(N+1). 각 지수당 1900-01-01부터 현재까지 전체를 메모리에 올린 후 최신값·기준값 2건만 사용. 즐겨찾기 지수만 DB에서 조회하고 "최신 1건 + 기준일 이하 최근 1건" 쿼리로 교체.
+
+**DTO 오타 — `perfomance` → `performance` (PR #62 리뷰)**
+
+`RankedIndexPerformanceResponse`의 필드명 오타가 API 응답 JSON 키로 노출됨. 즉시 수정.

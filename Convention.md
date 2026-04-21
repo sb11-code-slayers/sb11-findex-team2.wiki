@@ -57,3 +57,5 @@ PR 병합 전 **2 approvals** 필요. CodeRabbit 자동 리뷰 사용.
 - 패키지 루트: `com.sprint.mission.findex`
 - QueryCondition record의 검증은 compact constructor(default 처리) + `@AssertTrue`(조합 검증) 분리
 - 비즈니스 예외: `ApiException(ERROR.*)` 사용 — `IllegalArgumentException` 직접 사용 금지 (`GlobalExceptionHandler` 미처리로 500 반환)
+- `@Transactional` import는 반드시 `org.springframework.transaction.annotation.Transactional` 사용 (`jakarta.transaction.Transactional` 혼용 금지)
+- `.claude/settings.local.json`, `.idea/` 등 로컬 도구 설정 파일은 `.gitignore`에 등록 후 커밋 — `git add .` 대신 작업 파일만 명시적으로 stage
