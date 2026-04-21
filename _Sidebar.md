@@ -1,8 +1,8 @@
 ## Findex Wiki
 
-### &nbsp;&nbsp;&nbsp;— [Convention](Convention)
-### &nbsp;&nbsp;&nbsp;— [Architecture](Architecture)
-### &nbsp;&nbsp;&nbsp;— [Tech Stack](Tech-Stack)
-### &nbsp;&nbsp;&nbsp;— [ADR](ADR)
-### &nbsp;&nbsp;&nbsp;— [API Reference](API)
-### &nbsp;&nbsp;&nbsp;— [Troubleshooting](Troubleshooting)
+<h3><a href="Convention">Convention</a></h3>
+<h3><a href="Architecture">Architecture</a></h3>
+<h3><a href="Tech-Stack">Tech Stack</a></h3>
+<h3><a href="ADR">ADR</a></h3>
+<h3><a href="API">API Reference</a></h3>
+<h3><a href="Troubleshooting">Troubleshooting</a></h3>
