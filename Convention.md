@@ -46,6 +46,7 @@ PR 병합 전 **2 approvals** 필요. CodeRabbit 자동 리뷰 사용.
 - **assignee**: 본인
 - **reviewers**: 팀원 전체
 - **label**: 작업 유형에 맞게 (fix, feat, refactor 등)
+- **병합 전략**: Squash and Merge
 - PR 템플릿: `.github/pull_request_template.md` 참고
 
 ---
