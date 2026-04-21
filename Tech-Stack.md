@@ -1,0 +1,74 @@
+# Tech Stack
+
+## 기술 선택 이유
+
+### QueryDSL
+
+JPQL 문자열 방식은 동적 필터링과 런타임 결정 정렬 필드에서 타입 안전성을 보장할 수 없다. QueryDSL의 `BooleanExpression` null 반환 패턴으로 동적 조건을 컴파일 타임에 검증하고, `Projections.constructor`로 필요한 컬럼만 조회하는 최적화를 동시에 달성했다.
+
+→ 관련 ADR: [ADR-001](ADR.md#adr-001-목록-조회-동적-쿼리-구현-방식-34), [ADR-002](ADR.md#adr-002-querydsl-custom-repository-패턴-37)
+
+### MapStruct
+
+Open API 응답 DTO → 엔티티 변환이 빈번하게 발생한다. 런타임 리플렉션 기반의 ModelMapper 대비 컴파일 타임 코드 생성으로 성능과 타입 안전성을 확보했다.
+
+**주의**: `annotationProcessor` 선언 순서를 `lombok` → `mapstruct-processor` 순으로 지정해야 한다. 역순이면 Lombok이 생성한 생성자를 MapStruct가 인식하지 못한다. (#27)
+
+### UUID PK
+
+예측 불가능성과 분산 환경 대응을 위해 UUID를 PK로 채택. auto increment 대비 보안성과 확장성이 높다. (#29)
+
+### H2 (PostgreSQL 모드)
+
+로컬 개발 환경에서 별도 DB 설치 없이 실행 가능하도록 H2 인메모리 DB를 사용하되, `MODE=PostgreSQL`로 prod 환경과 동작 일관성을 유지한다.
+
+### Railway
+
+별도 인프라 관리 없이 PostgreSQL + Spring Boot를 단일 플랫폼에서 운영 가능. 환경 변수 기반 설정으로 prod/local 분리가 간단하다.
+
+---
+
+## 검토 후 제외한 기술
+
+| 기술 | 검토 이유 | 제외 이유 |
+| --- | --- | --- |
+| JPQL 동적 쿼리 | 기본 JPA 방식 | 타입 안전성 없음, 런타임 오류 위험 |
+| Spring Data JPA Specification | 동적 쿼리 표준 방식 | 복잡한 쿼리에서 가독성 저하 |
+| 오프셋 페이지네이션 | 단순 구현 | 데이터 증가 시 성능 저하 (`OFFSET N` 스캔 비용) |
+| 이벤트 기반 AutoSyncConfig 생성 | 느슨한 결합 | 정합성 보장 복잡도 증가 대비 이점 없음 |
+| ModelMapper | 런타임 매핑 | 리플렉션 기반 성능 저하, 타입 안전성 없음 |
+
+---
+
+## 핵심 설계 패턴
+
+### 커서 기반 페이지네이션
+
+```
+cursor (정렬 필드 값) + idAfter (UUID tiebreaker)
+```
+
+동일한 정렬 값이 여러 건일 때 `idAfter`로 중복 없이 다음 페이지를 특정한다. 정렬 필드 타입에 따라 `ComparableExpression`(String)과 `NumberExpression`(Integer)을 오버로딩으로 분리 처리.
+
+### CursorPageResponse
+
+```java
+record CursorPageResponse<T>(
+    List<T> content,
+    String nextCursor,   // 정렬 필드 값 (String으로 통일)
+    UUID nextIdAfter,
+    int size,
+    long totalElements,
+    boolean hasNext
+)
+```
+
+### BooleanExpression null 반환 패턴
+
+```java
+private BooleanExpression eqClassification(String value) {
+    return value != null ? indexInfo.indexClassification.eq(value) : null;
+}
+```
+
+`where()`에 null을 전달하면 QueryDSL이 해당 조건을 자동으로 무시한다.
