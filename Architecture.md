@@ -2,40 +2,7 @@
 
 ## 시스템 구조도
 
-```mermaid
-flowchart TD
-    Client["Browser (Client)"]
-
-    subgraph Spring["Spring Boot Server"]
-        subgraph API["API Layer"]
-            A1["지수·데이터 API\n(M1, M2)"]
-            A2["대시보드 API\n(M6)"]
-            A3["연동 API\n(M4, M5)"]
-        end
-        subgraph Service["Service Layer"]
-            subgraph Core["Core Services"]
-                S1["지수 정보 서비스 (M1)"]
-                S2["지수 데이터 서비스 (M2)"]
-                S3["연동 작업 서비스 (M4)"]
-                S4["자동 설정 서비스 (M5)"]
-                S5["대시보드 서비스 (M6)"]
-            end
-            subgraph Batch["Integration & Scheduling"]
-                B1["자동 연동 스케줄러\n(@Scheduled)"]
-                B2["Open API 클라이언트\n(M3)"]
-            end
-        end
-    end
-
-    DB[("Database\nPostgreSQL / H2")]
-    EXT["금융위원회\nOpen API"]
-
-    Client --> API
-    API --> Service
-    Service --> DB
-    B1 --> B2
-    B2 --> EXT
-```
+![시스템 구조도](arc.png)
 
 ---
 
@@ -58,63 +25,7 @@ flowchart TD
 
 ## ERD
 
-```mermaid
-erDiagram
-    index_info {
-        UUID        id                      PK
-        TIMESTAMPTZ created_at              "NOT NULL"
-        TIMESTAMPTZ updated_at              "NOT NULL"
-        VARCHAR240  index_classification    "NOT NULL"
-        VARCHAR240  index_name              "NOT NULL"
-        INTEGER     employed_items_count    "NOT NULL"
-        DATE        base_point_in_time      "NOT NULL"
-        NUMERIC204  base_index              "NOT NULL"
-        VARCHAR10   source_type             "NOT NULL | USER / OPEN_API"
-        BOOLEAN     favorite                "NOT NULL | DEFAULT false"
-    }
-
-    index_data {
-        UUID        id                      PK
-        TIMESTAMPTZ created_at              "NOT NULL"
-        TIMESTAMPTZ updated_at              "NOT NULL"
-        UUID        index_info_id           FK
-        DATE        base_date               "NOT NULL"
-        VARCHAR10   source_type             "NOT NULL | USER / OPEN_API"
-        NUMERIC204  market_price            "NOT NULL"
-        NUMERIC204  closing_price           "NOT NULL"
-        NUMERIC204  high_price              "NOT NULL"
-        NUMERIC204  low_price               "NOT NULL"
-        NUMERIC204  versus                  "NOT NULL"
-        NUMERIC104  fluctuation_rate        "NOT NULL"
-        BIGINT      trading_quantity        "NOT NULL"
-        NUMERIC304  trading_price           "NOT NULL"
-        NUMERIC304  market_total_amount     "NOT NULL"
-    }
-
-    sync_job {
-        UUID        id                      PK
-        TIMESTAMPTZ created_at              "NOT NULL"
-        UUID        index_info_id           FK "NOT NULL"
-        VARCHAR20   job_type                "NOT NULL | INDEX_INFO / INDEX_DATA"
-        DATE        target_date
-        VARCHAR100  worker                  "NOT NULL"
-        TIMESTAMPTZ job_time                "NOT NULL"
-        VARCHAR10   result                  "NOT NULL | SUCCESS / FAILED"
-        TEXT        error_message
-    }
-
-    auto_sync_config {
-        UUID        id                      PK
-        TIMESTAMPTZ created_at              "NOT NULL"
-        TIMESTAMPTZ updated_at              "NOT NULL"
-        UUID        index_info_id           FK "UNIQUE"
-        BOOLEAN     enabled                 "NOT NULL | DEFAULT false"
-    }
-
-    index_info ||--o{ index_data        : "1:N"
-    index_info ||--o{ sync_job          : "1:N"
-    index_info ||--||  auto_sync_config : "1:1"
-```
+![ERD](erd.png)
 
 모든 테이블 PK: UUID. `IndexInfo` 삭제 시 연관 레코드 `ON DELETE CASCADE`.
 
@@ -177,22 +88,7 @@ SyncJob 이력 기록 SUCCESS / FAILED (M4)
 
 ### 배포 구조도
 
-```mermaid
-flowchart LR
-    GH["GitHub\n(upstream repo)"]
-    RW["Railway.io"]
-
-    subgraph RW["Railway.io"]
-        BE["Spring Boot\n(Backend)"]
-        DB[("PostgreSQL")]
-    end
-
-    EXT["금융위원회\nOpen API"]
-
-    GH -->|"Deploy"| BE
-    BE <-->|"JPA"| DB
-    BE -->|"HTTP"| EXT
-```
+![배포 구조도](deploy.png)
 
 ### 필수 환경변수
 
