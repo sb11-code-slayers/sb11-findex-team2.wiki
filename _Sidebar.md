@@ -1,7 +1,3 @@
-**[🏠 Findex Wiki](Home)**
-
----
-
 - [📜 Convention](Convention)
 - [🏗️ Architecture](Architecture)
 - [🛠️ Tech Stack](Tech-Stack)
