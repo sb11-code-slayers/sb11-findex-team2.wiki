@@ -2,36 +2,7 @@
 
 ## 브랜치 전략
 
-```mermaid
-%%{init: { 'theme': 'base', 'themeVariables': {
-  'git0': '#6366f1',
-  'git1': '#22c55e',
-  'git2': '#f59e0b',
-  'git3': '#f59e0b',
-  'gitBranchLabel0': '#ffffff',
-  'gitBranchLabel1': '#ffffff',
-  'gitBranchLabel2': '#000000',
-  'gitBranchLabel3': '#000000'
-} } }%%
-gitGraph
-   commit id: "init"
-   branch upstream/dev
-   checkout upstream/dev
-   branch feat/A
-   checkout feat/A
-   commit id: "A-work-1"
-   commit id: "A-work-2"
-   checkout upstream/dev
-   merge feat/A id: "Squash Merge A"
-   branch feat/B
-   checkout feat/B
-   commit id: "B-work-1"
-   commit id: "B-work-2"
-   checkout upstream/dev
-   merge feat/B id: "Squash Merge B"
-   checkout main
-   merge upstream/dev id: "Release"
-```
+![브랜치 전략](branch.png)
 
 - `main`: 배포 브랜치
 - `upstream/dev`: 통합 브랜치 (PR 타겟)
