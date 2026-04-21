@@ -3,6 +3,16 @@
 ## 브랜치 전략
 
 ```mermaid
+%%{init: { 'theme': 'base', 'themeVariables': {
+  'git0': '#6366f1',
+  'git1': '#22c55e',
+  'git2': '#f59e0b',
+  'git3': '#f59e0b',
+  'gitBranchLabel0': '#ffffff',
+  'gitBranchLabel1': '#ffffff',
+  'gitBranchLabel2': '#000000',
+  'gitBranchLabel3': '#000000'
+} } }%%
 gitGraph
    commit id: "init"
    branch upstream/dev
