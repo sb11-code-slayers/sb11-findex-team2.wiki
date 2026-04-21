@@ -127,9 +127,25 @@ count 쿼리는 커서 조건 없이 WHERE 필터 조건만 포함. 커서 조�
 
 로컬/운영 환경 구분 없이 단일 `application.yml`로 관리되어 민감 정보·환경별 설정이 섞이는 구조. `application-local.yml`(H2·개발용)과 `application-prod.yml`(PostgreSQL·운영용)으로 분리하고 Spring Profile 기반 활성화.
 
-**서비스 배포 주소 CORS 설정 (#84)**
+**서비스 배포 주소 CORS allowCredentials 불필요 (#84)**
 
-Railway 운영 환경 배포 후 프론트엔드 도메인에서 API 호출 시 CORS 차단. `WebMvcConfigurer.addCorsMappings()`에 운영 프론트엔드 URL 추가.
+Railway 운영 배포 후 CORS 설정 시 `allowCredentials(true)`를 추가했으나, 현재 서비스에 인증 쿠키·세션·Spring Security가 없어 불필요하며 오히려 보안 위험. 팀원 리뷰 후 `false`로 변경(또는 제거).
+
+**QueryDSL Custom Repository 구현체 네이밍 규칙 (#41)**
+
+docs 예시에 구현체 클래스명을 `IndexInfoRepositoryImpl`로 작성했으나, Spring Data JPA fragment 패턴은 인터페이스명 + `Impl`이어야 한다. Custom 인터페이스가 `IndexInfoCustomRepository`이면 구현체는 반드시 `IndexInfoCustomRepositoryImpl`이어야 Spring이 자동 조합.
+
+**CursorPageMapper 제거 후 nextCursor 타입 변경 (#50)**
+
+`CursorPageMapper`를 제거하면서 `CursorPageResponse.nextCursor` 타입을 `UUID` → `String`으로 변경했는데, 기존 호출부가 여전히 `UUID`를 전달해 컴파일 오류 발생. 전체 도메인 구현체의 `nextCursor` 추출 로직을 일괄 수정.
+
+**IndexInfo 목록 조회 cursor/idAfter partial 전달 silent fallback (#32)**
+
+`cursorCondition()`에서 cursor나 idAfter 중 하나만 없어도 조용히 첫 페이지로 폴백. 잘못된 요청인데 에러 없이 다른 결과를 반환하는 문제. `@AssertTrue`로 cursor/idAfter는 반드시 함께 전달해야 한다는 조합 검증을 `IndexInfoQueryCondition`에 추가.
+
+**IndexInfo 삭제 DataIntegrityViolationException 범위 과도 (#18)**
+
+`create()` 메서드에서 `DataIntegrityViolationException` 전체를 `INDEX_INFO_DUPLICATED(409)`로 처리. 지수명 중복 이외의 다른 제약 조건 위반도 모두 409로 응답될 위험. 현재는 유일한 유니크 제약이라 실질 문제 없으나, 향후 제약 추가 시 오류 분기 필요.
 
 ---
 
