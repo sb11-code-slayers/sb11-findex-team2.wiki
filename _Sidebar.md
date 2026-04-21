@@ -1,6 +1,8 @@
-### [📜 Convention](Convention)
-### [🏗️ Architecture](Architecture)
-### [🛠️ Tech Stack](Tech-Stack)
-### [📝 ADR](ADR)
-### [🔗 API Reference](API)
-### [🚨 Troubleshooting](Troubleshooting)
+### Findex Wiki
+
+&nbsp;**[Convention](Convention)**<br>
+&nbsp;**[Architecture](Architecture)**<br>
+&nbsp;**[Tech Stack](Tech-Stack)**<br>
+&nbsp;**[ADR](ADR)**<br>
+&nbsp;**[API Reference](API)**<br>
+&nbsp;**[Troubleshooting](Troubleshooting)**
