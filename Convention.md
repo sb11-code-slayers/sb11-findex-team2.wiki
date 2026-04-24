@@ -10,6 +10,10 @@
 
 PR 병합 전 **2 approvals** 필요. CodeRabbit 자동 리뷰 사용. **Squash and Merge** 전략으로 feature 브랜치 커밋을 하나로 압축.
 
+## GitHub WorkFlow
+
+![WorkFlow](WorkFlow.jpeg)
+
 ---
 
 ## 커밋 컨벤션

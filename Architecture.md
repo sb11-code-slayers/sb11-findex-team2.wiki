@@ -6,6 +6,12 @@
 
 ---
 
+## 프로젝트 요구사항
+
+![프로젝트 요구사항](프로젝트요구사항.png)
+
+---
+
 ## 도메인 모듈 구조
 
 패키지 루트: `com.sprint.mission.findex`
@@ -33,30 +39,15 @@
 
 ## 배치 프로세스 플로우
 
-```
-@Scheduled (매일 새벽 1시)
-    │
-    ▼
-AutoSyncConfig (enabled=true) 조회
-    │
-    ▼ (지수별 독립 트랜잭션)
-SyncJob에서 마지막 성공일 조회
-    │
-    ▼
-KrxOpenApiClient.fetchByDateRange() 호출 (M3)
-    │
-    ▼
-IndexData 저장 (M2)
-    │
-    ▼
-SyncJob 이력 기록 SUCCESS / FAILED (M4)
-```
+![FlowChart](FlowChart.png)
 
 지수별로 트랜잭션을 분리해 단일 지수 실패가 전체 배치를 롤백시키지 않음.
 
 ---
 
 ## 모듈 간 의존 관계
+
+![개발 작업 의존 관계](개발작업의존관계2.png)
 
 1. `global/common` → 모든 모듈 (응답 포맷, 페이지네이션)
 2. `IndexInfo (M1)` → M2, M3, M4, M5, M6 모두 외래키 의존

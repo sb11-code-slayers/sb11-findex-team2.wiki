@@ -64,6 +64,8 @@ DDL에서 `sync_job` 테이블의 FK 정의에 `ON DELETE CASCADE` 누락.
 
 ### Dashboard-rank N+1 쿼리 제거 (#126, #136)
 
+![N+1 쿼리 성능 개선](성능테스트PR136.png)
+
 | 구분 | Before | After | 개선율 |
 | --- | --- | --- | --- |
 | 쿼리 수 | 201개 | 1개 | 99.5% 감소 |
@@ -74,6 +76,8 @@ DDL에서 `sync_job` 테이블의 FK 정의에 `ON DELETE CASCADE` 누락.
 루프 내 개별 지수 조회를 `In-Clause` + `fetchJoin()` 단일 배치 쿼리로 전환. DB 결과를 Java Stream `groupingBy`로 메모리 내 그룹화·연산.
 
 ### 커서 페이지네이션 count 쿼리 최적화 (#111, #121)
+
+![count 쿼리 최적화 성능 측정](성능테스트PR125.png)
 
 `cursor == null`인 첫 페이지 요청에서만 count 쿼리를 실행하고, 이후 페이지는 생략. 이후 페이지는 `totalElements: null`을 반환하며 클라이언트가 초기 값을 재사용.
 
@@ -90,6 +94,8 @@ DDL에서 `sync_job` 테이블의 FK 정의에 `ON DELETE CASCADE` 누락.
 커서 방식도 페이지 깊이에 따라 선형 증가 (OR 조건이 복합 인덱스 range scan을 못 타는 것으로 추정, 별도 개선 여지 있음).
 
 ### DB 인덱스 적용 (#142, #143)
+
+![DB 인덱스 유효성 및 쿼리 성능 검증](성능테스트PR141.jpeg)
 
 `index_data` (430만 건) 복합 인덱스, `sync_job` (12만 건) 부분 인덱스, `index_info` 부분 인덱스 신설.
 
