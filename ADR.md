@@ -4,6 +4,29 @@
 
 ---
 
+## 목차
+
+### 쿼리 · 조회
+- [ADR-001: 목록 조회 동적 쿼리 구현 방식](#adr-001-목록-조회-동적-쿼리-구현-방식-34)
+- [ADR-002: QueryDSL Custom Repository 패턴](#adr-002-querydsl-custom-repository-패턴-37)
+- [ADR-003: 커서 기반 페이지네이션 및 동적 정렬](#adr-003-커서-기반-페이지네이션-및-동적-정렬-구현-방식-49)
+- [ADR-010: IndexData 날짜 범위 조회 메서드](#adr-010-indexdata-날짜-범위-조회-메서드-7)
+- [ADR-013: 이동평균 계산 방식](#adr-013-이동평균-계산-방식--인메모리-슬라이딩-윈도우-vs-db-윈도우-함수-93)
+
+### 아키텍처 · 설계
+- [ADR-004: 엔티티 PK 및 API ID 타입](#adr-004-엔티티-pk-및-api-id-타입-결정-29)
+- [ADR-005: IndexInfo 삭제 시 SyncJob 처리 방식](#adr-005-indexinfo-삭제-시-syncjob-처리-방식-24)
+- [ADR-006: AutoSyncConfig 자동 생성 방식](#adr-006-autosyncconfig-자동-생성-방식-6)
+- [ADR-007: Open API 연동 시 생성/수정 책임 위치](#adr-007-open-api-연동-시-indexinfo-생성수정-책임-위치-20-31)
+- [ADR-008: 대시보드 API 엔드포인트 구조](#adr-008-대시보드-api-엔드포인트-구조-25)
+- [ADR-009: Open API 클라이언트 메서드 시그니처](#adr-009-open-api-클라이언트-메서드-시그니처-5)
+- [ADR-011: IndexDataMapper 패키지 위치](#adr-011-indexdatamapper-패키지-위치-19)
+
+### 배치 · 트랜잭션
+- [ADR-012: 배치 트랜잭션 경계 분리](#adr-012-배치-트랜잭션-경계-분리-35-38)
+
+---
+
 ## ADR-001: 목록 조회 동적 쿼리 구현 방식 (#34)
 
 **배경**

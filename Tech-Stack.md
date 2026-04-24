@@ -104,3 +104,48 @@ private BooleanExpression eqClassification(String value) {
 ```
 
 `where()`에 null을 전달하면 QueryDSL이 해당 조건을 자동으로 무시한다.
+
+### Projections.constructor DTO 직접 매핑
+
+```java
+queryFactory.select(
+    Projections.constructor(IndexInfoSummaryResponse.class,
+        indexInfo.id,
+        indexInfo.indexName,
+        indexInfo.indexClassification
+    )
+)
+```
+
+`SELECT *` 대신 필요한 컬럼만 조회해 불필요한 데이터 전송을 줄인다. 엔티티 → DTO 변환 비용도 제거.
+
+### 슬라이딩 윈도우 이동평균
+
+```
+초기 구간: window[0..k-2] 합산
+이후: sum += 신규값 - 이탈값 (O(1) 갱신)
+```
+
+MA5·MA20 계산을 O(n×k) 이중 루프에서 O(n) 단일 패스로 개선. 초기 windowSize-1개 데이터가 부족한 구간은 응답에서 해당 항목 제외 (ADR-013).
+
+### QueryCondition 검증 패턴
+
+```java
+record IndexInfoQueryCondition(
+    String indexClassification,
+    // ...
+) {
+    // compact constructor: default 값 처리만
+    public IndexInfoQueryCondition {
+        if (pageSize == null) pageSize = 10;
+    }
+
+    // @AssertTrue: 조합 검증
+    @AssertTrue(message = "cursor와 idAfter는 함께 전달해야 합니다.")
+    public boolean isCursorValid() {
+        return (cursor == null) == (idAfter == null);
+    }
+}
+```
+
+단순 필드 기본값은 compact constructor, 필드 간 조합 검증은 `@AssertTrue`로 분리. 비즈니스 예외는 `IllegalArgumentException` 대신 `ApiException(ERROR.COMMON_INVALID_REQUEST)` 사용 — `GlobalExceptionHandler`가 `IllegalArgumentException`을 처리하지 않아 500이 반환됨.

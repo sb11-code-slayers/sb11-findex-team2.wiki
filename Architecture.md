@@ -41,7 +41,21 @@
 
 ![FlowChart](FlowChart.png)
 
-지수별로 트랜잭션을 분리해 단일 지수 실패가 전체 배치를 롤백시키지 않음.
+### 실행 흐름
+
+1. `@Scheduled(cron = "${sync.cron}", zone = "Asia/Seoul")` 트리거 (기본: 매일 새벽 1시)
+2. `AutoSyncConfig.enabled = true`인 지수 목록 조회
+3. 각 지수에 대해 `SyncJob` 이력에서 마지막 성공 날짜 조회 → 증분 시작일 결정
+4. KRX Open API 클라이언트(M3)로 날짜 범위 데이터 수집
+5. `IndexData` 저장 + `SyncJob` 결과(`SUCCESS` / `FAILURE`) 기록
+
+### 트랜잭션 격리
+
+지수별로 `REQUIRES_NEW` 독립 트랜잭션을 적용. 단일 지수 API 호출 실패 또는 저장 실패가 전체 배치를 롤백시키지 않음 (ADR-012).
+
+### 주말·휴장일 처리
+
+KRX API가 빈 응답을 반환해도 `recordSuccess()`를 호출해 마지막 성공 날짜를 갱신. 다음 배치 실행 시 중복 조회 방지.
 
 ---
 
@@ -49,11 +63,17 @@
 
 ![개발 작업 의존 관계](module-dependency.jpeg)
 
-1. `global/common` → 모든 모듈 (응답 포맷, 페이지네이션)
-2. `IndexInfo (M1)` → M2, M3, M4, M5, M6 모두 외래키 의존
-3. `M3 syncclient` → M4, M5가 HTTP 클라이언트 인터페이스 공유
-4. `M4 SyncJob.findLastSuccessDate()` → M5 배치에서 증분 동기화 기준으로 사용
-5. `M2 IndexData` 날짜 범위 쿼리 → M6 대시보드 차트·랭킹
+| 의존 방향 | 설명 |
+| --- | --- |
+| `global/common` → 전체 | `CursorPageResponse<T>`, `ApiException`, `ErrorResponse` 공통 사용 |
+| `M1 IndexInfo` → M2·M4·M5·M6 | 모든 도메인이 `index_info_id` FK 의존 |
+| `M3 syncclient` → M4·M5 | KRX API 인터페이스를 M4(수동), M5(배치)가 공유 |
+| `M4 SyncJob` → M5 | `findLastSuccessDate()`로 증분 동기화 기준일 제공 |
+| `M2 IndexData` → M6 | 날짜 범위 쿼리 결과를 차트·랭킹 계산에 사용 |
+
+### 순환 참조 방지
+
+M3 클라이언트는 조회는 Repository 직접 사용, 생성/수정은 M1 Service에 위임하는 단방향 구조 유지 (ADR-007).
 
 ---
 
@@ -102,3 +122,14 @@
 | 타임존 | Railway 서버는 UTC — `@Scheduled`에 `zone = "Asia/Seoul"` 명시 필수 |
 | 첫 배포 후 | `POST /api/sync-jobs/index-infos`, `POST /api/sync-jobs/index-data`로 수동 동기화 1회 실행 |
 | H2 → PostgreSQL 차이 | LIKE 대소문자, UUID 타입 사전 검증 |
+
+### H2 vs PostgreSQL 주요 차이
+
+| 항목 | H2 | PostgreSQL |
+| --- | --- | --- |
+| INSERT 후 조회 순서 | 삽입 순서 보장 | `ORDER BY` 없으면 순서 미보장 |
+| LIKE 대소문자 | 대소문자 구분 없음 | 기본 대소문자 구분 |
+| UUID 컬럼 타입 | `VARCHAR` 자동 처리 | `UUID` 명시 권장 |
+| 부분 인덱스 | 미지원 | `WHERE` 조건 Partial Index 지원 |
+
+→ `MODE=PostgreSQL` H2 설정으로 일관성을 높이되, 배포 전 PostgreSQL 환경에서 별도 검증 필수.
