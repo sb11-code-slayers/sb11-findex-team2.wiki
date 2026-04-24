@@ -75,15 +75,32 @@ DDL에서 `sync_job` 테이블의 FK 정의에 `ON DELETE CASCADE` 누락.
 
 ### 커서 페이지네이션 count 쿼리 최적화 (#111, #121)
 
-`cursor == null`인 첫 페이지 요청에서만 count 쿼리를 실행하고, 이후 페이지는 생략. 5000페이지 기준 오프셋 대비 응답속도 37.8% 개선.
+`cursor == null`인 첫 페이지 요청에서만 count 쿼리를 실행하고, 이후 페이지는 생략. 이후 페이지는 `totalElements: null`을 반환하며 클라이언트가 초기 값을 재사용.
+
+데이터 기준: 100,161건 / 측정: 워밍업 1회 + 본측정 10회 평균
+
+| 페이지 | 커서-count O | 커서-count X | 오프셋 | count O→X 개선율 | offset→X 개선율 |
+| --- | --- | --- | --- | --- | --- |
+| 1페이지 | 9.2ms | ≒ count O | 11.7ms | — | — |
+| 100페이지 | 10.2ms | 7.5ms | 11.8ms | 26.5% | 36.4% |
+| 1,000페이지 | 18.0ms | 15.0ms | 21.0ms | 16.7% | 28.6% |
+| 3,000페이지 | 34.3ms | 27.0ms | 43.4ms | 21.3% | 37.8% |
+| 5,000페이지 | 51.4ms | 41.8ms | 67.2ms | 18.7% | 37.8% |
+
+커서 방식도 페이지 깊이에 따라 선형 증가 (OR 조건이 복합 인덱스 range scan을 못 타는 것으로 추정, 별도 개선 여지 있음).
 
 ### DB 인덱스 적용 (#142, #143)
 
-| 인덱스 | 대상 | 효과 |
-| --- | --- | --- |
-| `idx_index_data_lookup` (복합) | `index_data(index_info_id, base_date DESC)` | Incremental Sort 부하 제거 (29% 개선) |
-| `idx_sync_job_last_success` (부분) | `sync_job WHERE result = 'SUCCESS'` | Seq Scan → Index Only Scan, 20.59ms → 0.10ms (99.5% 개선) |
-| `idx_index_info_favorite_true` (부분) | `index_info WHERE favorite = true` | 즐겨찾기 필터 44% 개선 |
+`index_data` (430만 건) 복합 인덱스, `sync_job` (12만 건) 부분 인덱스, `index_info` 부분 인덱스 신설.
+
+| ID | 도메인 | 주요 기능 | AS-IS | TO-BE | 개선율 | 수행 계획 변화 |
+| --- | --- | --- | --- | --- | --- | --- |
+| S1 | Sync | 마지막 성공 날짜 조회 | 20.59ms | 0.10ms | **99.5%** | Seq Scan → Index Only Scan |
+| I5 | Info | 검색 결과 카운트 | 0.33ms | 0.16ms | 51.5% | Bitmap Scan 활용 |
+| I2 | Info | 즐겨찾기 목록 조회 | 0.25ms | 0.14ms | 44.0% | Partial Index Scan |
+| D3 | Data | 커서 페이지 조회 (4.3M) | 0.31ms | 0.22ms | 29.0% | Incremental Sort 최적화 |
+| D4 | Data | FetchJoin 기간 조회 | 0.09ms | 0.07ms | 22.2% | JOIN 효율 향상 |
+| S2 | Sync | 이력 동적 페이징 | 62.65ms | 60.91ms | 2.8% | 정렬 부하 지속 모니터링 |
 
 ### 차트 정렬 Java → DB 이전 (#117, #118)
 
@@ -91,13 +108,32 @@ DDL에서 `sync_job` 테이블의 FK 정의에 `ON DELETE CASCADE` 누락.
 
 ### k6 최종 부하 테스트 결과 (#145, #148)
 
-환경: PostgreSQL 16, Docker / VU 20, 실행 1분 / 시나리오 3개
+환경: Spring Boot + PostgreSQL 16, Docker / VU 20, 실행 1분 / 시나리오 3개 (2026-04-23)
 
 | 지표 | 결과 | 기준 |
 | --- | --- | --- |
 | p(95) 응답시간 | 89.83ms | < 500ms ✅ |
 | 에러율 | 0.00% | < 1% ✅ |
+| 총 요청 수 | 3,103건 | — |
 | 처리량 | 50.6 req/s | — |
+
+**시나리오별 응답시간**
+
+| 시나리오 | 평균 | 중앙값 | p(95) |
+| --- | --- | --- | --- |
+| list (조회) | 18.5ms | 14.6ms | 37.2ms ✅ |
+| dashboard | 58.7ms | 69.4ms | 126.9ms ✅ |
+| config (설정) | 17.8ms | 14.9ms | 29.1ms ✅ |
+
+**H2 vs PostgreSQL 비교**
+
+| 지표 | H2 | PostgreSQL | 증가율 |
+| --- | --- | --- | --- |
+| p(95) 전체 | 29.27ms | 89.83ms | +3.1x |
+| list p(95) | 18.6ms | 37.2ms | +2.0x |
+| dashboard p(95) | 40.9ms | 126.9ms | +3.1x |
+| config p(95) | 11.0ms | 29.1ms | +2.6x |
+| 에러율 | 0.00% | 0.00% | — |
 
 ---
 

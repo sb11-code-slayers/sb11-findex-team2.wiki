@@ -1,5 +1,25 @@
 # Tech Stack
 
+## 기술 스택 버전
+
+| 구분 | 기술 | 버전 |
+| --- | --- | --- |
+| Language | Java | 17 |
+| Framework | Spring Boot | 3.5.13 |
+| ORM | Spring Data JPA / Hibernate | 6.6 |
+| Query | QueryDSL (Jakarta) | 5.1.0 |
+| Mapper | MapStruct | 1.5.5 |
+| Boilerplate | Lombok | 1.18 |
+| API 문서화 | SpringDoc OpenAPI (Swagger UI) | 2.8.16 |
+| Connection Pool | HikariCP | Spring Boot 내장 |
+| DB (prod) | PostgreSQL | — |
+| DB (dev/test) | H2 | — |
+| Build | Gradle | 8.x |
+| Deploy | Railway.io | — |
+| External API | 금융위원회 공공데이터포털 Open API | — |
+
+---
+
 ## 기술 선택 이유
 
 ### QueryDSL
