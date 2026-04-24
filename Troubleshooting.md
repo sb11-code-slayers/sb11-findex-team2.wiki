@@ -64,7 +64,7 @@ DDL에서 `sync_job` 테이블의 FK 정의에 `ON DELETE CASCADE` 누락.
 
 ### Dashboard-rank N+1 쿼리 제거 (#126, #136)
 
-![N+1 쿼리 성능 개선](성능테스트PR136.png)
+![N+1 쿼리 성능 개선](perf-n-plus-one.png)
 
 | 구분 | Before | After | 개선율 |
 | --- | --- | --- | --- |
@@ -77,7 +77,7 @@ DDL에서 `sync_job` 테이블의 FK 정의에 `ON DELETE CASCADE` 누락.
 
 ### 커서 페이지네이션 count 쿼리 최적화 (#111, #121)
 
-![count 쿼리 최적화 성능 측정](성능테스트PR125.png)
+![count 쿼리 최적화 성능 측정](perf-count-query.png)
 
 `cursor == null`인 첫 페이지 요청에서만 count 쿼리를 실행하고, 이후 페이지는 생략. 이후 페이지는 `totalElements: null`을 반환하며 클라이언트가 초기 값을 재사용.
 
@@ -95,7 +95,7 @@ DDL에서 `sync_job` 테이블의 FK 정의에 `ON DELETE CASCADE` 누락.
 
 ### DB 인덱스 적용 (#142, #143)
 
-![DB 인덱스 유효성 및 쿼리 성능 검증](성능테스트PR141.jpeg)
+![DB 인덱스 유효성 및 쿼리 성능 검증](perf-db-index.jpeg)
 
 `index_data` (430만 건) 복합 인덱스, `sync_job` (12만 건) 부분 인덱스, `index_info` 부분 인덱스 신설.
 
