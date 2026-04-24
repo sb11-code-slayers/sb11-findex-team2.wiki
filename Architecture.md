@@ -90,6 +90,9 @@ SyncJob 이력 기록 SUCCESS / FAILED (M4)
 
 ![배포 구조도](deploy.png)
 
+- **Region**: Southeast Asia (Singapore) — EU West(Amsterdam) 대비 응답 속도 약 75% 개선 (0.53s → 0.13s)
+- **배포 주소**: https://findex-by-code-slayers.up.railway.app
+
 ### 필수 환경변수
 
 | 변수 | 설명 |
