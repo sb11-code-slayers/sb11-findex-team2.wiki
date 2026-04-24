@@ -118,6 +118,26 @@ DDL에서 `sync_job` 테이블의 FK 정의에 `ON DELETE CASCADE` 누락.
 
 ---
 
+**[메인] Dashboard 랭킹 API N+1 쿼리 제거 (#136)**
+
+**현상**
+즐겨찾기 성과 조회 API에서 지수 200개 기준 쿼리가 201개 실행되어 DAILY 응답이 84ms에 달함. 지수 수에 비례해 쿼리가 선형 증가하는 구조.
+
+**원인**
+`DashboardRankService`가 루프 내에서 지수별로 `IndexData` 이력을 개별 조회. ORM 기본 동작인 N+1 패턴으로 지수마다 SELECT가 한 번씩 추가 발생.
+
+**해결**
+`In-Clause` + `fetchJoin()` 조합으로 단일 배치 쿼리로 전환. DB에서 전체 결과를 한 번에 가져온 뒤 Java Stream `groupingBy`로 메모리 내 그룹화·연산.
+
+| 구분 | Before | After | 개선율 |
+| --- | --- | --- | --- |
+| 쿼리 수 | 201개 | 1개 | 99.5% 감소 |
+| DAILY 응답 | 84ms | 8ms | 90.5% 감소 |
+| WEEKLY 응답 | 74ms | 11ms | 85.1% 감소 |
+| MONTHLY 응답 | 75ms | 14ms | 81.3% 감소 |
+
+---
+
 **[서브]**
 
 - **GlobalExceptionHandler 서버 로그 누락 (#85)** — `ApiException`·`MethodArgumentNotValidException`·`Exception` 각 케이스에 `log.warn` / `log.error` 추가. 배포 후 에러 추적 불가 문제 해결.
@@ -126,7 +146,6 @@ DDL에서 `sync_job` 테이블의 FK 정의에 `ON DELETE CASCADE` 누락.
 - **이동평균 O(n×k) → O(n) 슬라이딩 윈도우 (#92)** — MA5/MA20 계산 시 매 포인트마다 윈도우 전체를 재합산하던 이중 루프를 슬라이딩 윈도우로 개선. 초기 windowSize-1개 선합산 후 진입·이탈 값만 갱신.
 - **DashboardChartService Java sorted() → DB ORDER BY (#118)** — 차트 데이터 정렬을 애플리케이션 레이어에서 DB 레이어로 이전. 시계열 순서 역전 버그를 구조적으로 해결.
 - **커서 페이지네이션 count 쿼리 최적화 (#121)** — 전 모듈 `cursor == null` 조건으로 첫 페이지에서만 count 실행, 이후 페이지는 생략. 37.8% 응답 개선.
-- **Dashboard-rank N+1 쿼리 성능 개선 (#136)** — 루프 내 개별 조회를 `In-Clause` + `fetchJoin()` 단일 쿼리로 전환. 201개 → 1개 쿼리, DAILY 84ms → 8ms.
 - **지수 데이터 수집 시 타 분류 데이터 혼입 수정 (#138)** — KRX API 응답에 다른 `indexClassification` 데이터가 섞이는 현상. `IndexMapper` 변환 시 분류 일치 여부 필터 추가.
 - **DB 인덱스 적용 (#143)** — `index_data` 복합 인덱스, `sync_job`·`index_info` 부분 인덱스 신설. S1 쿼리 Seq Scan → Index Only Scan, 20.59ms → 0.10ms.
 - **차트 시계열 순서 역전 수정 (#147)** — `findByIndexInfoIdAndBaseDateBetweenOrderByBaseDateAsc()` 추가로 DB 레벨 오름차순 보장.
